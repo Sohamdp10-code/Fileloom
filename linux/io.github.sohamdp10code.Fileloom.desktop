@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Fileloom
+Comment=Convert files locally in batches
+Exec=fileloom -- %F
+Icon=fileloom
+Terminal=false
+Categories=Utility;GTK;
+Keywords=convert;images;pdf;csv;office;video;

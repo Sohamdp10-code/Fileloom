@@ -1,0 +1,44 @@
+#!/usr/bin/python3
+import argparse
+from pathlib import Path
+import sys
+
+# Resolve the installed /usr/bin symlink to the private application directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from engine import VERSION, convert, targets
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Convert files locally or open the Fileloom desktop.")
+    parser.add_argument("--version", action="version", version="Fileloom " + VERSION)
+    parser.add_argument("--formats", metavar="EXT", help="show output formats for an extension")
+    parser.add_argument("--to", metavar="FORMAT", help="convert all supplied files without opening the desktop")
+    parser.add_argument("--output", "-o", metavar="FOLDER", help="save in this folder")
+    parser.add_argument("--editable", action="store_true", help="extract selectable PDF text")
+    parser.add_argument("files", nargs="*")
+    args = parser.parse_args()
+    if args.formats:
+        print(" ".join(targets(args.formats)))
+        return 0
+    if args.to:
+        if not args.files:
+            parser.error("--to requires at least one input")
+        failed = False
+        for path in args.files:
+            try:
+                print(convert(path, args.to, args.output, args.editable))
+            except Exception as exc:
+                print(f"{path}: {exc}", file=sys.stderr)
+                failed = True
+        return int(failed)
+    try:
+        from desktop import launch
+        launch(args.files, args.output, args.editable)
+    except (ImportError, ValueError, RuntimeError) as exc:
+        print(f"Cannot open Fileloom: {exc}. Check GTK 3 and the desktop session.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
