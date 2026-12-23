@@ -1,0 +1,48 @@
+name: Linux
+on:
+  push:
+    branches: [main, linux-preview]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Ubuntu 24.04 · desktop, CLI and packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Linux conversion tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 python3-pil python3-docx python3-pptx python3-openpyxl python3-defusedxml libreoffice-writer libreoffice-calc libreoffice-impress poppler-utils ffmpeg xvfb xauth desktop-file-utils
+      - name: Check desktop and converter dependencies
+        run: |
+          uname -sm
+          libreoffice --version
+          xvfb-run -a /usr/bin/python3 -c "import gi, docx, pptx, openpyxl, defusedxml, PIL; gi.require_version('Gtk', '3.0'); from gi.repository import Gtk; print(Gtk.get_major_version())"
+      - name: Run conversion and desktop checks
+        if: hashFiles('linux/test_linux.py') != ''
+        run: xvfb-run -a /usr/bin/python3 linux/test_linux.py -v
+      - name: Verify release packages
+        if: hashFiles('linux/package.py') != ''
+        run: |
+          /usr/bin/python3 linux/package.py
+          desktop-file-validate linux/io.github.sohamdp10code.Fileloom.desktop
+          dpkg-deb --info dist/fileloom_1.1.0_all.deb
+          sudo dpkg -i dist/fileloom_1.1.0_all.deb
+          fileloom --version
+          mkdir -p build/unpack
+          tar -xzf dist/Fileloom-Linux.tar.gz -C build/unpack
+          build/unpack/Fileloom/fileloom --version
+          printf 'name,count\nLinux,42\n' > build/check.csv
+          fileloom --to json build/check.csv
+          build/unpack/Fileloom/fileloom --to xlsx build/check.json
+          test -s build/check.xlsx
+          sha256sum dist/*
